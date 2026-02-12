@@ -4,11 +4,13 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Shield } from "lucide-react";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
 import { useWebSocket } from "../context/WebContext";
 import { toast } from "sonner";
+import { useState } from "react";
+import AdminPanel from "./AdminPanel";
 
 interface TopBarProps {
     userId: string;
@@ -16,7 +18,8 @@ interface TopBarProps {
 
 const TopBar = ({ userId }: TopBarProps) => {
     // @ts-ignore
-    const { userDets } = useWebSocket();
+    const { userDets, isAdmin, isOwner } = useWebSocket();
+    const [showAdminPanel, setShowAdminPanel] = useState(false);
 
     function copyToClipboard() {
         const value = `http://crowdify-one.vercel.app/room/${userId}`;
@@ -29,6 +32,7 @@ const TopBar = ({ userId }: TopBarProps) => {
     }
 
     return (
+        <>
         <div className="w-full h-fit pt-4 pb-3 flex sm:flex-row justify-between items-center px-4 sm:px-6 md:px-4 gap-3 sm:gap-0">
             {/* Navigation */}
             <div className="flex items-center font-funnel text-white text-lg sm:text-xl md:text-2xl">
@@ -39,6 +43,16 @@ const TopBar = ({ userId }: TopBarProps) => {
 
             {/* User Actions */}
             <div className="flex gap-2 sm:gap-3 items-center">
+                {isOwner && (
+                    <Button
+                        variant="outline"
+                        className="text-sm sm:text-base px-3 sm:px-4 py-1 sm:py-2 flex items-center gap-1"
+                        onClick={() => setShowAdminPanel(true)}
+                    >
+                        <Shield size={16} />
+                        Manage
+                    </Button>
+                )}
                 <Button className="text-sm sm:text-base px-3 sm:px-4 py-1 sm:py-2" onClick={copyToClipboard}>
                     Share
                 </Button>
@@ -55,6 +69,8 @@ const TopBar = ({ userId }: TopBarProps) => {
                 </Popover>
             </div>
         </div>
+        {showAdminPanel && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
+        </>
     );
 }
 
