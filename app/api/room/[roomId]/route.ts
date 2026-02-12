@@ -4,11 +4,11 @@ import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
-    const session = await getServerSession(); // Get current user session
+    const session = await getServerSession();
     const url = new URL(req.url);
     const pathSegments = url.pathname.split("/");
     const roomId = pathSegments[pathSegments.length - 1];
-    // console.log("room id is here:-", roomId);
+
     if (!session || !session.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -19,7 +19,6 @@ export async function GET(req: NextRequest) {
         }
     });
   
-    // console.log("finding room");
     try {
       const room = await prismaClient.room.findUnique({
         where: { code: roomId },
@@ -28,12 +27,24 @@ export async function GET(req: NextRequest) {
       if (!room) {
         return NextResponse.json({ error: "Room not found" }, { status: 404 });
       }
+
+      // Check admin status via RoomUser role (supports multiple admins)
+      let isAdmin = false;
+      let isOwner = false;
+      if (user) {
+        const roomUser = await prismaClient.roomUser.findUnique({
+          where: {
+            userId_roomId: {
+              userId: user.id,
+              roomId: room.id,
+            },
+          },
+        });
+        isAdmin = roomUser?.role === "ADMIN" || roomUser?.role === "OWNER";
+        isOwner = roomUser?.role === "OWNER";
+      }
   
-      // console.log("room details", room);
-      const isAdmin = user ? user.id === room.adminId : false;
-  
-      return NextResponse.json({ room, isAdmin, userId: user?.id });
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      return NextResponse.json({ room, isAdmin, isOwner, userId: user?.id });
     } catch (error) {
       return NextResponse.json({ error: "Server error" }, { status: 500 });
     }

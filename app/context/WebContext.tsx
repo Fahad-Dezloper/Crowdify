@@ -6,6 +6,20 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { fetchRoomDetails } from "../lib/fns/roomDetails";
 import { toast } from "sonner";
+import axios from "axios";
+
+interface RoomUserEntry {
+  id: string;
+  userId: string;
+  roomId: string;
+  role: "USER" | "ADMIN" | "OWNER";
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string;
+  };
+}
 
 interface WebSocketContextProps {
   messages: string[];
@@ -22,11 +36,10 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
   const [nowPlaying, setNowPlaying] = useState(null);
   const [socket, setSocket] = useState<WebSocket | null>(null);
   const [userUpvotes, setUserUpvotes] = useState(new Set());
-    // const [input, setInput] = useState("");
     const [roomData, setRoomData] = useState(null);
     const [isAdmin, setIsAdmin] = useState(false);
+    const [isOwner, setIsOwner] = useState(false);
     const [creatorId, setCreatorId] = useState(null);
-    // const [userId, setUserId] = useState(null);
     interface UserDetails {
       user: {
         email: string;
@@ -37,18 +50,16 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     const [chatPaused, setChatPaused] = useState(false);
     const [songAddStatus, setSongAddStatus] = useState(false);
     const [roomIdd, setRoomIdd] = useState<string | null>(null);
+    const [roomUsers, setRoomUsers] = useState<RoomUserEntry[]>([]);
     const wsRef = useRef<WebSocket | null>(null);
-  // alert("here baby0");
-    // console.log("response from roomId", roomId);
 
     const fetchDets = async () => {
       // @ts-ignore
         try{
           const res = await fetchRoomDetails(roomId);
-          // console.log("res from /api/room:-", res.user.user.email);
           setRoomData(res?.room.room);
           setIsAdmin(res?.room.isAdmin);
-          // setUserId(res?.room.userId);
+          setIsOwner(res?.room.isOwner || false);
           setRoomData(res?.room);
           setUserDets(res?.user);
           setCreatorId(res?.room.room.adminId);
@@ -57,16 +68,56 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
         }
     }
 
-    
-    // setRoomData(res.data.room); 
-    // setIsAdmin(res.data.isAdmin);
-    // setUserId(res.data.userId);
-    // setRoomData(res);
-    // setUserDets(userDetails);
+    const joinRoom = async () => {
+      try {
+        await axios.post(`/api/room/${roomId}/join`);
+      } catch {
+        console.log("error while joining room");
+      }
+    }
+
+    const fetchRoomUsers = async () => {
+      try {
+        const res = await axios.get(`/api/room/${roomId}/admins`);
+        setRoomUsers(res.data.roomUsers || []);
+      } catch {
+        console.log("error while fetching room users");
+      }
+    }
+
+    const promoteToAdmin = async (targetUserId: string) => {
+      try {
+        await axios.post(`/api/room/${roomId}/admins`, {
+          targetUserId,
+          action: "promote",
+        });
+        toast("User promoted to admin");
+        fetchRoomUsers();
+      } catch (err: any) {
+        const message = err?.response?.data?.error || "Error promoting user";
+        toast(message);
+      }
+    }
+
+    const demoteFromAdmin = async (targetUserId: string) => {
+      try {
+        await axios.post(`/api/room/${roomId}/admins`, {
+          targetUserId,
+          action: "demote",
+        });
+        toast("User demoted to regular user");
+        fetchRoomUsers();
+      } catch (err: any) {
+        const message = err?.response?.data?.error || "Error demoting user";
+        toast(message);
+      }
+    }
 
     useEffect(() => {
       if (roomId) {
+        joinRoom();
         fetchDets();
+        fetchRoomUsers();
       }
     }, [roomId]);
 
@@ -75,19 +126,11 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
           console.error("Either room id or userId is not there",  userId, roomId);
         }
 
-        // if (!process.env.WS_URL) {
-        //   console.error("WebSocket URL is not defined in environment variables.");
-        //   return;
-        // }
-        // console.log("we cam ehre to call", userId);
-        // const ws = new WebSocket(process.env.WS_URL);
-        //const ws = new WebSocket("ws://localhost:4000");
         const ws = new WebSocket("wss://crowdify-backend-production.up.railway.app");
 
         wsRef.current = ws;
 
         ws.onopen = () => {
-          // console.log("Connected to WebSocket", ws);
           setSocket(ws);
           ws.send(JSON.stringify({ type: "join", roomId: roomId, userId: userId }));
         };
@@ -95,10 +138,8 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
         ws.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
-            // console.log("data rec for sending in ws: ", data);
             switch (data.type){
               case "message":
-                // console.log("message vala dchatPausedata", data);
                 setMessages((prev) => [...prev, data]);
                 break;
               case "userCount":
@@ -112,22 +153,17 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
                 setQueue(data.queue);
                 break;
               case "nowPlaying":
-                // console.log("data for now playing", data);
                 setNowPlaying(data.song);
                 break;
               case "chatStatus":
-                // console.log("data for chat control", data);
                 setChatPaused(data.paused);
                 break;
               case "allowSongAdd":
-                // console.log("data for allowSongAdd", data);
                 setSongAddStatus(data.paused);
                 break;
               default:
               console.log("Unknown Websocket event:", data);
             }
-            // console.log("data rec for sending in ws: ", data);
-            // console.log('message received');
           } catch (error) {
             console.error("Error parsing WebSocket message:", error);
           }
@@ -156,22 +192,18 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     };
   
     const addSong = (song: any) => {
-      // console.log("added song event happended", song);
       if (wsRef.current) {
         wsRef.current.send(JSON.stringify({ type: "addSong", song, roomId }));
       }
     };
   
     const upvoteSong = (songId: unknown, userId: any) => {
-      // console.log("here yo wassup", songId, "here i am", userId);
-      
       if (!songId || !userId) return;
     
       setQueue((prevQueue) =>
         prevQueue.map((song) => {
           if (song.streamId === songId) {
             if (userUpvotes.has(songId)) {
-              // console.log("downvote");
               wsRef.current?.send(
                 JSON.stringify({
                   type: "voteUpdate",
@@ -190,7 +222,6 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
               return { ...song, upvoteCount: Math.max(song.upvoteCount - 1, 0) };
             }
     
-            // console.log("upvote");
             wsRef.current?.send(
               JSON.stringify({
                 type: "voteUpdate",
@@ -227,7 +258,6 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     }
 
     const messageControl = () => {
-      // console.log("called meesage control")
       if(!userId) return;
       wsRef.current?.send(
         JSON.stringify({
@@ -237,7 +267,6 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     }
 
     const allowSongAdd = () => {
-      // console.log("called allowSongAdd")
       if(!userId) return;
       if(songAddStatus){
         toast("Users are not allowed to Enter Songs");
@@ -253,7 +282,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     
       return (
         // @ts-ignore
-        <WebSocketContext.Provider value={{ messages, sendMessage, queue, addSong, upvoteSong, userUpvotes, setUserUpvotes, userId, roomIdd, isAdmin, socket, nowPlaying, nextSong, prevSong, messageControl, chatPaused, allowSongAdd, songAddStatus, userDets, creatorId, userCount }}>
+        <WebSocketContext.Provider value={{ messages, sendMessage, queue, addSong, upvoteSong, userUpvotes, setUserUpvotes, userId, roomIdd, isAdmin, isOwner, socket, nowPlaying, nextSong, prevSong, messageControl, chatPaused, allowSongAdd, songAddStatus, userDets, creatorId, userCount, roomUsers, promoteToAdmin, demoteFromAdmin, fetchRoomUsers }}>
           {children}
         </WebSocketContext.Provider>
       );
@@ -266,6 +295,3 @@ export const useWebSocket = () => {
     }
     return context;
   };
-
-
-
