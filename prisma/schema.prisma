@@ -102,4 +102,5 @@ enum VoteType {
 enum Role {
   USER
   ADMIN
+  OWNER
 }
