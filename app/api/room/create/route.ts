@@ -40,7 +40,7 @@ export async function POST(req: NextRequest){
             data: {
                 userId: user.id,
                 roomId: room.id,
-                role: "ADMIN",
+                role: "OWNER",
             },
         });
 
