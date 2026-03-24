@@ -87,7 +87,7 @@ const StreamView = ({roomId}: StreamViewProps) => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, ease: "easeOut" }}
-      className="w-screen md:h-screen h-fit flex flex-col md:flex-row bg-[#101216] overflow-y-auto"
+      className="w-screen md:h-screen h-fit flex flex-col md:flex-row overflow-y-auto bg-[radial-gradient(circle_at_top,_#182338_0%,_#101216_42%,_#090c14_100%)]"
     >
       {/* Left Sidebar (For Large Screens) */}
       <motion.div
@@ -160,7 +160,7 @@ const StreamView = ({roomId}: StreamViewProps) => {
             className="w-full md:flex hidden md:w-[40vw] h-full"
           >
             {!isMobile && (
-              <div className="w-full h-full rounded-2xl z-30 py-5 px-6 relative overflow-hidden shadow-lg before:content-[''] before:absolute before:top-0 before:left-0 before:w-full before:h-full before:rounded-2xl before:border-transparent before:shadow-[inset_0_0_150px_rgba(255,255,255,0.4)] before:animate-shadowMove before:pointer-events-none">
+              <div className="w-full h-full rounded-3xl z-30 border border-white/10 bg-white/5 py-5 px-6 relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.35)] before:content-[''] before:absolute before:top-0 before:left-0 before:w-full before:h-full before:rounded-3xl before:border-transparent before:shadow-[inset_0_0_120px_rgba(255,255,255,0.08)] before:pointer-events-none">
               <MusicPlayer isAdmin={isAdmin} />
             </div>            
             )}

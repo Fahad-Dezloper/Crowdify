@@ -129,9 +129,9 @@ const handleSearch = async () => {
 
   return (
     <div className="w-full md:w-[40vw] lg:w-[23vw] h-full py-3 px-2 md:pt-5 md:px-3">
-      <div className="w-full bg-white py-4 rounded-2xl flex flex-col h-full overflow-y-auto px-4">
+      <div className="w-full rounded-3xl border border-white/10 bg-gradient-to-b from-[#121826] via-[#0f1626] to-[#0a101b] py-4 flex flex-col h-full overflow-y-auto px-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-xl">
         <div className="flex md:flex-col items-center">
-          <h1 className="font-funnel text-3xl md:text-4xl text-center pb-3 md:pt-8 md:pb-4 font-semibold">
+          <h1 className="font-funnel text-3xl md:text-4xl text-center pb-3 md:pt-8 md:pb-4 font-semibold text-white tracking-wide">
             Crowdify
           </h1>
 
@@ -148,7 +148,7 @@ const handleSearch = async () => {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm text-gray-700 font-semibold font-funnel">Total Users: <span className="font-funnel text-base text-blue-600">{userCount}</span></span>
+          <span className="text-sm text-slate-300 font-semibold font-funnel">Total Users: <span className="font-funnel text-base text-cyan-300">{userCount}</span></span>
           {songAddStatus || isAdmin ? (
             <>
               <div className="flex flex-col md:flex-row gap-2">
@@ -159,11 +159,11 @@ const handleSearch = async () => {
                 )}
                 <Input
                   placeholder="Add Song URL..."
-                  className="text-black border"
+                  className="border-white/10 bg-white/5 text-white placeholder:text-slate-500 shadow-inner shadow-black/20"
                   value={inputLink}
                   onChange={(e) => setInputLink(e.target.value)}
                 />
-                <Button className="w-full md:w-auto" onClick={handleAddToQueue}>
+                <Button className="w-full md:w-auto border border-cyan-400/20 bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-950/40 hover:from-cyan-400 hover:to-blue-500" onClick={handleAddToQueue}>
                   Add to Queue
                 </Button>
               </div>
@@ -172,7 +172,7 @@ const handleSearch = async () => {
                 <div className="flex gap-2">
                   <Input
                     placeholder="Search YouTube..."
-                    className="text-black border"
+                    className="border-white/10 bg-white/5 text-white placeholder:text-slate-500 shadow-inner shadow-black/20"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={handleKeyPress}
@@ -180,7 +180,7 @@ const handleSearch = async () => {
                   <Button 
                     onClick={handleSearch}
                     disabled={isSearching}
-                    className="w-fit md:w-auto"
+                    className="w-fit md:w-auto border border-violet-400/20 bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white shadow-lg shadow-violet-950/40 hover:from-violet-400 hover:to-fuchsia-500"
                   >
                     {isSearching ? <><Search />...</> : <Search />}
                   </Button>
@@ -190,12 +190,12 @@ const handleSearch = async () => {
                 {showSearchResults && searchResults.length > 0 && (
                   <div 
                     ref={searchResultsRef}
-                    className="absolute z-[999] mt-1 w-full bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-auto"
+                    className="absolute z-[999] mt-1 w-full rounded-2xl border border-white/10 bg-[#0c1220] shadow-2xl shadow-black/40 max-h-60 overflow-auto"
                   >
                     {searchResults.map((result) => (
                       <div 
                         key={result.id.videoId}
-                        className="flex items-center p-2 hover:bg-gray-100 cursor-pointer"
+                        className="flex items-center p-2 text-slate-200 hover:bg-white/5 cursor-pointer transition-colors"
                         onClick={() => handleSelectVideo(result)}
                       >
                         <div className="flex-shrink-0 w-16 h-12 rounded-xl mr-2 overflow-hidden">
@@ -205,7 +205,7 @@ const handleSearch = async () => {
                             className="w-full h-full object-cover"
                           />
                         </div>
-                        <div className="flex-1 truncate text-xs">
+                        <div className="flex-1 truncate text-xs text-slate-200">
                           {result.snippet.title}
                         </div>
                       </div>
@@ -214,9 +214,9 @@ const handleSearch = async () => {
                 )}
               </div>
               
-              {error && <p className="text-red-500 text-sm">{error}</p>}
+              {error && <p className="text-red-400 text-sm">{error}</p>}
               {videoId && (
-                <div className="bg-gray-900 border-gray-800 rounded-b-xl overflow-hidden mt-2">
+                <div className="mt-2 overflow-hidden rounded-2xl border border-white/10 bg-[#060a13] shadow-inner shadow-black/30">
                   <div className="w-full h-fit md:h-[23vh]">
                     <LiteYouTubeEmbed title="" id={videoId} />
                   </div>
