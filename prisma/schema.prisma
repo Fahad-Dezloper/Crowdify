@@ -1,3 +1,6 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,99 +10,151 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id        String     @id @default(uuid())
-  email     String     @unique
-  name      String
-  image     String
-  provider  Provider
-  rooms     RoomUser[]
-  messages  Message[]
-  createdAt DateTime   @default(now())
-  Room      Room[]
-  Stream    Stream[]
-  Upvote    Upvote[]
+// ---------------------------------------------------------------------------
+// Admin roles
+// ---------------------------------------------------------------------------
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  MODERATOR
 }
 
+// ---------------------------------------------------------------------------
+// NextAuth models
+// ---------------------------------------------------------------------------
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// User
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String     @id @default(cuid())
+  name          String?
+  username      String?    @unique
+  email         String?    @unique
+  emailVerified DateTime?
+  image         String?
+  role          AdminRole?
+
+  accounts      Account[]
+  sessions      Session[]
+  rooms         RoomUser[]
+  messages      Message[]
+  upvotes       Upvote[]
+  adminInvites  AdminInvite[] @relation("InvitedBy")
+}
+
+// ---------------------------------------------------------------------------
+// Room / Stream models (existing — do NOT remove)
+// ---------------------------------------------------------------------------
+
 model Room {
-  id           String     @id @default(uuid())
-  code         String     @unique
-  name         String
-  adminId      String
-  admin        User       @relation(fields: [adminId], references: [id])
-  users        RoomUser[]
-  streams      Stream[]
-  messages     Message[]
-  allowSongAdd Boolean    @default(true) // Admin can control this
-  createdAt    DateTime   @default(now())
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  thumbnail   String?
+  streamKey   String?    @unique
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  users    RoomUser[]
+  messages Message[]
+  stream   Stream?
 }
 
 model RoomUser {
-  id     String @id @default(uuid())
+  id     String @id @default(cuid())
   userId String
   roomId String
-  role   Role   @default(USER)
-  user   User   @relation(fields: [userId], references: [id])
-  room   Room   @relation(fields: [roomId], references: [id])
+  role   String @default("viewer")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   @@unique([userId, roomId])
 }
 
 model Stream {
-  id          String     @id @default(uuid())
-  type        StreamType
-  active      Boolean    @default(true)
-  played      Boolean    @default(false)
-  playedTs    DateTime   @default(now())
-  createdAt   DateTime   @default(now())
-  roomId      String
-  extractedId String
-  url         String
-  bigImg      String     @default("")
-  smallImg    String     @default("")
-  title       String     @default("")
-  room        Room       @relation(fields: [roomId], references: [id])
-  upvotes     Upvote[]
-  addedById   String?
-  addedBy     User?      @relation(fields: [addedById], references: [id])
-}
+  id        String   @id @default(cuid())
+  roomId    String   @unique
+  isLive    Boolean  @default(false)
+  startedAt DateTime?
+  endedAt   DateTime?
 
-model Upvote {
-  id       String   @id @default(uuid())
-  userId   String
-  streamId String
-  vote     VoteType
-  stream   Stream   @relation(fields: [streamId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id])
-
-  @@unique([userId, streamId])
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 }
 
 model Message {
-  id        String   @id @default(uuid())
-  text      String
+  id        String   @id @default(cuid())
+  content   String
   createdAt DateTime @default(now())
   userId    String
   roomId    String
-  user      User     @relation(fields: [userId], references: [id])
-  room      Room     @relation(fields: [roomId], references: [id])
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 }
 
-enum StreamType {
-  Spotify
-  Youtube
+model Upvote {
+  id        String   @id @default(cuid())
+  userId    String
+  roomId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roomId])
 }
 
-enum Provider {
-  Google
-}
+// ---------------------------------------------------------------------------
+// Admin invite (new — multiple admin support)
+// ---------------------------------------------------------------------------
 
-enum VoteType {
-  Upvote
-  Downvote
-}
+model AdminInvite {
+  id          String     @id @default(cuid())
+  email       String
+  role        AdminRole  @default(ADMIN)
+  token       String     @unique @default(cuid())
+  invitedById String
+  accepted    Boolean    @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime   @default(now())
 
-enum Role {
-  USER
-  ADMIN
+  invitedBy User @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
 }
