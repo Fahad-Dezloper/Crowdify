@@ -29,8 +29,21 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: "Room not found" }, { status: 404 });
       }
   
+      let hasAdminRole = false;
+      if (user) {
+         const roomUser = await prismaClient.roomUser.findUnique({
+             where: {
+                 userId_roomId: {
+                     userId: user.id,
+                     roomId: room.id
+                 }
+             }
+         });
+         hasAdminRole = roomUser?.role === "ADMIN";
+      }
+
       // console.log("room details", room);
-      const isAdmin = user ? user.id === room.adminId : false;
+      const isAdmin = user ? (user.id === room.adminId || hasAdminRole) : false;
   
       return NextResponse.json({ room, isAdmin, userId: user?.id });
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
