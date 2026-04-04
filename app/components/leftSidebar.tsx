@@ -57,6 +57,9 @@ const LeftSidebar: FC<LeftSidebarProps> = ({
   const [showSearchResults, setShowSearchResults] = useState(false);
   const searchResultsRef = useRef<HTMLDivElement>(null);
   
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [isPromoting, setIsPromoting] = useState(false);
+
   const videoId = extractVideoId(inputLink);
 
   const handleAddToQueue = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -106,6 +109,24 @@ const handleSearch = async () => {
     setInputLink(youtubeUrl);
     setShowSearchResults(false);
     setSearchQuery("");
+  };
+
+  const handleAddAdmin = async () => {
+    if (!newAdminEmail.trim()) {
+      toast("Please enter an email");
+      return;
+    }
+    setIsPromoting(true);
+    try {
+      await axios.post(`/api/room/${roomId}/add-admin`, { email: newAdminEmail.trim() });
+      toast("Admin added successfully!");
+      setNewAdminEmail("");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      toast(err.response?.data?.error || "Failed to add admin");
+    } finally {
+      setIsPromoting(false);
+    }
   };
 
   useEffect(() => {
@@ -213,6 +234,20 @@ const handleSearch = async () => {
                   </div>
                 )}
               </div>
+
+              {isAdmin && (
+                <div className="flex gap-2 mt-4 items-center">
+                  <Input
+                    placeholder="User Email to make Admin..."
+                    className="text-black border"
+                    value={newAdminEmail}
+                    onChange={(e) => setNewAdminEmail(e.target.value)}
+                  />
+                  <Button onClick={handleAddAdmin} disabled={isPromoting}>
+                    {isPromoting ? "..." : "Make Admin"}
+                  </Button>
+                </div>
+              )}
               
               {error && <p className="text-red-500 text-sm">{error}</p>}
               {videoId && (
