@@ -5,10 +5,17 @@ import LiteYouTubeEmbed from "react-lite-youtube-embed";
 import { useWebSocket } from "../context/WebContext";
 import Switch from "@/components/fancy/Button1";
 import CopyButton from "@/components/fancy/CopytoClipboard";
-import { FC, useState, useEffect, useRef } from "react";
+import { FC, useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";
 import axios from "axios";
-import { Search } from "lucide-react";
+import { Search, Shield, UserMinus } from "lucide-react";
+
+interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  image: string;
+}
 
 interface LeftSidebarProps {
   addToQueue: (e: React.MouseEvent<HTMLButtonElement>) => void;
@@ -56,6 +63,55 @@ const LeftSidebar: FC<LeftSidebarProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const searchResultsRef = useRef<HTMLDivElement>(null);
+  const [admins, setAdmins] = useState<AdminUser[]>([]);
+  const [promoteEmail, setPromoteEmail] = useState("");
+  const [isPromoting, setIsPromoting] = useState(false);
+  const [isLoadingAdmins, setIsLoadingAdmins] = useState(false);
+
+  const fetchAdmins = useCallback(async () => {
+    setIsLoadingAdmins(true);
+    try {
+      const res = await axios.get(`/api/room/${roomId}/admins`);
+      setAdmins(res.data.admins);
+    } catch {
+      // silently ignore
+    } finally {
+      setIsLoadingAdmins(false);
+    }
+  }, [roomId]);
+
+  useEffect(() => {
+    if (isAdmin) fetchAdmins();
+  }, [isAdmin, fetchAdmins]);
+
+  const handlePromote = async () => {
+    if (!promoteEmail.trim()) return;
+    setIsPromoting(true);
+    try {
+      await axios.post(`/api/room/${roomId}/admins`, { email: promoteEmail.trim() });
+      toast("User promoted to admin");
+      setPromoteEmail("");
+      fetchAdmins();
+    } catch {
+      toast("Failed to promote user");
+    } finally {
+      setIsPromoting(false);
+    }
+  };
+
+  const handleDemote = async (userId: string) => {
+    try {
+      await axios.delete(`/api/room/${roomId}/admins`, { data: { userId } });
+      toast("Admin demoted");
+      fetchAdmins();
+    } catch (err: unknown) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.error
+          ? err.response.data.error
+          : "Failed to demote admin";
+      toast(msg);
+    }
+  };
   
   const videoId = extractVideoId(inputLink);
 
@@ -225,6 +281,47 @@ const handleSearch = async () => {
             </>
           ) : null}
         </div>
+
+        {isAdmin && (
+          <div className="mt-4 flex flex-col gap-2">
+            <div className="flex items-center gap-1 text-sm font-semibold text-gray-700 font-funnel">
+              <Shield size={14} />
+              <span>Room Admins</span>
+            </div>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Promote by email..."
+                className="text-black border text-sm"
+                value={promoteEmail}
+                onChange={(e) => setPromoteEmail(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handlePromote()}
+              />
+              <Button
+                className="w-auto text-sm px-3"
+                onClick={handlePromote}
+                disabled={isPromoting}
+              >
+                Add
+              </Button>
+            </div>
+            <div className="flex flex-col gap-1 max-h-32 overflow-y-auto">
+              {isLoadingAdmins ? (
+                <span className="text-xs text-gray-400">Loading...</span>
+              ) : admins.map((admin) => (
+                <div key={admin.id} className="flex items-center justify-between text-xs text-gray-600 py-1 border-b last:border-0">
+                  <span className="truncate">{admin.name || admin.email}</span>
+                  <button
+                    onClick={() => handleDemote(admin.id)}
+                    className="ml-2 text-red-400 hover:text-red-600 flex-shrink-0"
+                    title="Remove admin"
+                  >
+                    <UserMinus size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
