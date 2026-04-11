@@ -42,7 +42,8 @@ export async function GET(
       include: { user: { select: { id: true, name: true, email: true, image: true } } },
     });
     return NextResponse.json({ admins: admins.map((ru) => ru.user) });
-  } catch {
+  } catch (err) {
+    console.error(err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
@@ -87,7 +88,8 @@ export async function POST(
     });
 
     return NextResponse.json({ message: "User promoted to admin" });
-  } catch {
+  } catch (err) {
+    console.error(err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
@@ -128,20 +130,23 @@ export async function DELETE(
       return NextResponse.json({ error: "User is not an admin" }, { status: 400 });
     }
 
-    // Ensure at least one admin remains after demotion
-    const adminCount = await prismaClient.roomUser.count({
-      where: { roomId: ctx.room.id, role: "ADMIN" },
-    });
-    if (adminCount <= 1) {
-      return NextResponse.json({ error: "Cannot remove the last admin" }, { status: 400 });
-    }
-
-    await prismaClient.roomUser.update({
-      where: { userId_roomId: { userId, roomId: ctx.room.id } },
-      data: { role: "USER" },
+    // Ensure at least one admin remains after demotion (atomic transaction to prevent race)
+    await prismaClient.$transaction(async (tx) => {
+      const adminCount = await tx.roomUser.count({
+        where: { roomId: ctx.room.id, role: "ADMIN" },
+      });
+      if (adminCount <= 1) throw new Error("last_admin");
+      await tx.roomUser.update({
+        where: { userId_roomId: { userId, roomId: ctx.room.id } },
+        data: { role: "USER" },
+      });
     });
     return NextResponse.json({ message: "Admin demoted" });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message === "last_admin") {
+      return NextResponse.json({ error: "Cannot remove the last admin" }, { status: 400 });
+    }
+    console.error(err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
