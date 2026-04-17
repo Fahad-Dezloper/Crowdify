@@ -30,8 +30,21 @@ export async function GET(req: NextRequest) {
       }
   
       // console.log("room details", room);
-      const isAdmin = user ? user.id === room.adminId : false;
-  
+      // Check if user is the room creator or has ADMIN role in RoomUser
+      let isAdmin = user ? user.id === room.adminId : false;
+
+      if (!isAdmin && user) {
+        const roomUser = await prismaClient.roomUser.findUnique({
+          where: {
+            userId_roomId: {
+              userId: user.id,
+              roomId: room.id,
+            },
+          },
+        });
+        isAdmin = roomUser?.role === "ADMIN";
+      }
+
       return NextResponse.json({ room, isAdmin, userId: user?.id });
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
