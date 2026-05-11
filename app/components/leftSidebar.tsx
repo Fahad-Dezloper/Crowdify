@@ -33,6 +33,18 @@ interface YouTubeSearchResult {
   };
 }
 
+interface RoomMember {
+  id: string;
+  userId: string;
+  role: "ADMIN" | "USER";
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string;
+  };
+}
+
 const extractVideoId = (url: string): string | null => {
   const regex =
     /(?:youtube\.com\/(?:[^\/]+\/.*|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
@@ -48,13 +60,14 @@ const LeftSidebar: FC<LeftSidebarProps> = ({
   roomId,
 }) => {
   // @ts-ignore
-  const { songAddStatus, userCount } = useWebSocket();
+  const { songAddStatus, userCount, roomMembers, setRoomMembers, creatorId } = useWebSocket();
 
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<YouTubeSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
   const searchResultsRef = useRef<HTMLDivElement>(null);
   
   const videoId = extractVideoId(inputLink);
@@ -127,6 +140,25 @@ const handleSearch = async () => {
     }
   };
 
+  const updateAdminRole = async (member: RoomMember, role: "ADMIN" | "USER") => {
+    setUpdatingMemberId(member.userId);
+
+    try {
+      const response = await axios.patch(`/api/room/${roomId}/admins`, {
+        userId: member.userId,
+        role,
+      });
+
+      setRoomMembers(response.data.users);
+      toast(role === "ADMIN" ? "Admin added" : "Admin removed");
+    } catch (err) {
+      console.error("Admin update error:", err);
+      toast("Unable to update admin role");
+    } finally {
+      setUpdatingMemberId(null);
+    }
+  };
+
   return (
     <div className="w-full md:w-[40vw] lg:w-[23vw] h-full py-3 px-2 md:pt-5 md:px-3">
       <div className="w-full bg-white py-4 rounded-2xl flex flex-col h-full overflow-y-auto px-4">
@@ -149,6 +181,40 @@ const handleSearch = async () => {
 
         <div className="flex flex-col gap-2">
           <span className="text-sm text-gray-700 font-semibold font-funnel">Total Users: <span className="font-funnel text-base text-blue-600">{userCount}</span></span>
+          {isAdmin && roomMembers?.length > 0 && (
+            <div className="rounded-xl border border-gray-200 p-3">
+              <div className="mb-2 text-sm font-semibold text-gray-700">Room admins</div>
+              <div className="flex flex-col gap-2">
+                {roomMembers.map((member: RoomMember) => (
+                  <div key={member.id} className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium text-gray-900">
+                        {member.user.name || member.user.email}
+                      </div>
+                      <div className="text-[10px] uppercase tracking-wide text-gray-500">
+                        {member.role}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={member.role === "ADMIN" ? "outline" : "default"}
+                      disabled={updatingMemberId === member.userId || member.userId === creatorId}
+                      onClick={() =>
+                        updateAdminRole(member, member.role === "ADMIN" ? "USER" : "ADMIN")
+                      }
+                    >
+                      {member.userId === creatorId
+                        ? "Creator"
+                        : member.role === "ADMIN"
+                          ? "Remove"
+                          : "Make Admin"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {songAddStatus || isAdmin ? (
             <>
               <div className="flex flex-col md:flex-row gap-2">
