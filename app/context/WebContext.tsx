@@ -33,6 +33,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
       };
     }
     const [userDets, setUserDets] = useState<UserDetails | null>(null);
+    const [roomMembers, setRoomMembers] = useState([]);
     const [userCount, setUsersCount] = useState(0);
     const [chatPaused, setChatPaused] = useState(false);
     const [songAddStatus, setSongAddStatus] = useState(false);
@@ -52,6 +53,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
           setRoomData(res?.room);
           setUserDets(res?.user);
           setCreatorId(res?.room.room.adminId);
+          setRoomMembers(res?.room.room.users ?? []);
         } catch {
           console.log("error while fetching from context")
         }
@@ -253,7 +255,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     
       return (
         // @ts-ignore
-        <WebSocketContext.Provider value={{ messages, sendMessage, queue, addSong, upvoteSong, userUpvotes, setUserUpvotes, userId, roomIdd, isAdmin, socket, nowPlaying, nextSong, prevSong, messageControl, chatPaused, allowSongAdd, songAddStatus, userDets, creatorId, userCount }}>
+        <WebSocketContext.Provider value={{ messages, sendMessage, queue, addSong, upvoteSong, userUpvotes, setUserUpvotes, userId, roomIdd, isAdmin, socket, nowPlaying, nextSong, prevSong, messageControl, chatPaused, allowSongAdd, songAddStatus, userDets, creatorId, userCount, roomMembers, setRoomMembers, refreshRoomDetails: fetchDets }}>
           {children}
         </WebSocketContext.Provider>
       );
