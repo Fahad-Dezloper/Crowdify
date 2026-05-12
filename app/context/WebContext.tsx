@@ -6,6 +6,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { fetchRoomDetails } from "../lib/fns/roomDetails";
 import { toast } from "sonner";
+import axios from "axios";
 
 interface WebSocketContextProps {
   messages: string[];
@@ -37,6 +38,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     const [chatPaused, setChatPaused] = useState(false);
     const [songAddStatus, setSongAddStatus] = useState(false);
     const [roomIdd, setRoomIdd] = useState<string | null>(null);
+    const [members, setMembers] = useState<any[]>([]);
     const wsRef = useRef<WebSocket | null>(null);
   // alert("here baby0");
     // console.log("response from roomId", roomId);
@@ -44,6 +46,9 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     const fetchDets = async () => {
       // @ts-ignore
         try{
+          // Join the room (registers user as RoomUser if not already)
+          await axios.post("/api/room/join", { roomId });
+
           const res = await fetchRoomDetails(roomId);
           // console.log("res from /api/room:-", res.user.user.email);
           setRoomData(res?.room.room);
@@ -52,9 +57,35 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
           setRoomData(res?.room);
           setUserDets(res?.user);
           setCreatorId(res?.room.room.adminId);
+
+          // Fetch room members
+          await fetchMembers();
         } catch {
           console.log("error while fetching from context")
         }
+    }
+
+    const fetchMembers = async () => {
+      try {
+        const res = await axios.get(`/api/room/${roomId}/members`);
+        setMembers(res.data.members);
+      } catch {
+        console.log("error while fetching members");
+      }
+    }
+
+    const updateMemberRole = async (targetUserId: string, role: "ADMIN" | "USER") => {
+      try {
+        await axios.patch(`/api/room/${roomId}/role`, { targetUserId, role });
+        // Refresh members list and admin status
+        await fetchMembers();
+        const res = await fetchRoomDetails(roomId);
+        setIsAdmin(res?.room.isAdmin);
+        toast(`User ${role === "ADMIN" ? "promoted to admin" : "demoted to user"}`);
+      } catch (err: any) {
+        const message = err?.response?.data?.error || "Failed to update role";
+        toast(message);
+      }
     }
 
     
@@ -253,7 +284,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     
       return (
         // @ts-ignore
-        <WebSocketContext.Provider value={{ messages, sendMessage, queue, addSong, upvoteSong, userUpvotes, setUserUpvotes, userId, roomIdd, isAdmin, socket, nowPlaying, nextSong, prevSong, messageControl, chatPaused, allowSongAdd, songAddStatus, userDets, creatorId, userCount }}>
+        <WebSocketContext.Provider value={{ messages, sendMessage, queue, addSong, upvoteSong, userUpvotes, setUserUpvotes, userId, roomIdd, isAdmin, socket, nowPlaying, nextSong, prevSong, messageControl, chatPaused, allowSongAdd, songAddStatus, userDets, creatorId, userCount, members, updateMemberRole }}>
           {children}
         </WebSocketContext.Provider>
       );

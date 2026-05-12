@@ -5,6 +5,7 @@ import LiteYouTubeEmbed from "react-lite-youtube-embed";
 import { useWebSocket } from "../context/WebContext";
 import Switch from "@/components/fancy/Button1";
 import CopyButton from "@/components/fancy/CopytoClipboard";
+import MemberList from "./MemberList";
 import { FC, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import axios from "axios";
@@ -149,6 +150,7 @@ const handleSearch = async () => {
 
         <div className="flex flex-col gap-2">
           <span className="text-sm text-gray-700 font-semibold font-funnel">Total Users: <span className="font-funnel text-base text-blue-600">{userCount}</span></span>
+          <MemberList />
           {songAddStatus || isAdmin ? (
             <>
               <div className="flex flex-col md:flex-row gap-2">
