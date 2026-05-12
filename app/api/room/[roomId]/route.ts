@@ -30,7 +30,12 @@ export async function GET(req: NextRequest) {
       }
   
       // console.log("room details", room);
-      const isAdmin = user ? user.id === room.adminId : false;
+      const isAdmin = user
+        ? user.id === room.adminId ||
+          !!(await prismaClient.roomUser.findFirst({
+            where: { userId: user.id, roomId: room.id, role: "ADMIN" },
+          }))
+        : false;
   
       return NextResponse.json({ room, isAdmin, userId: user?.id });
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
