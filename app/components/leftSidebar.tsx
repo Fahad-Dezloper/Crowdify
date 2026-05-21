@@ -5,10 +5,10 @@ import LiteYouTubeEmbed from "react-lite-youtube-embed";
 import { useWebSocket } from "../context/WebContext";
 import Switch from "@/components/fancy/Button1";
 import CopyButton from "@/components/fancy/CopytoClipboard";
-import { FC, useState, useEffect, useRef } from "react";
+import { FC, useCallback, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import axios from "axios";
-import { Search } from "lucide-react";
+import { Search, Trash2, UserPlus } from "lucide-react";
 
 interface LeftSidebarProps {
   addToQueue: (e: React.MouseEvent<HTMLButtonElement>) => void;
@@ -33,6 +33,14 @@ interface YouTubeSearchResult {
   };
 }
 
+interface RoomAdmin {
+  id: string;
+  email: string;
+  name: string;
+  image: string;
+  isOwner: boolean;
+}
+
 const extractVideoId = (url: string): string | null => {
   const regex =
     /(?:youtube\.com\/(?:[^\/]+\/.*|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
@@ -55,6 +63,12 @@ const LeftSidebar: FC<LeftSidebarProps> = ({
   const [searchResults, setSearchResults] = useState<YouTubeSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
+  const [admins, setAdmins] = useState<RoomAdmin[]>([]);
+  const [currentAdminUserId, setCurrentAdminUserId] = useState("");
+  const [isLoadingAdmins, setIsLoadingAdmins] = useState(false);
+  const [isAddingAdmin, setIsAddingAdmin] = useState(false);
+  const [removingAdminId, setRemovingAdminId] = useState("");
   const searchResultsRef = useRef<HTMLDivElement>(null);
   
   const videoId = extractVideoId(inputLink);
@@ -108,6 +122,87 @@ const handleSearch = async () => {
     setSearchQuery("");
   };
 
+  const fetchAdmins = useCallback(async () => {
+    if (!isAdmin || !roomId) return;
+
+    setIsLoadingAdmins(true);
+    try {
+      const response = await axios.get(`/api/room/${roomId}/admins`);
+      setAdmins(response.data.admins ?? []);
+      setCurrentAdminUserId(response.data.currentUserId ?? "");
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? err.response?.data?.error
+        : undefined;
+      toast(message || "Failed to load room admins");
+    } finally {
+      setIsLoadingAdmins(false);
+    }
+  }, [isAdmin, roomId]);
+
+  const handleAddAdmin = async () => {
+    const email = adminEmail.trim();
+
+    if (!email) {
+      toast("Enter a user email first");
+      return;
+    }
+
+    setIsAddingAdmin(true);
+    try {
+      const response = await axios.post(`/api/room/${roomId}/admins`, { email });
+      toast("Admin added successfully");
+      setAdminEmail("");
+      setAdmins((prev) => {
+        const nextAdmin = response.data.admin;
+        if (!nextAdmin) return prev;
+        const withoutDuplicate = prev.filter((admin) => admin.id !== nextAdmin.id);
+        return [...withoutDuplicate, nextAdmin].sort((a, b) =>
+          a.name.localeCompare(b.name),
+        );
+      });
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? err.response?.data?.error
+        : undefined;
+      toast(message || "Failed to add admin");
+    } finally {
+      setIsAddingAdmin(false);
+    }
+  };
+
+  const handleRemoveAdmin = async (admin: RoomAdmin) => {
+    if (admin.isOwner) {
+      toast("The room owner cannot be removed");
+      return;
+    }
+
+    if (admin.id === currentAdminUserId) {
+      toast("You cannot remove your own admin access");
+      return;
+    }
+
+    setRemovingAdminId(admin.id);
+    try {
+      await axios.delete(`/api/room/${roomId}/admins`, {
+        data: { userId: admin.id },
+      });
+      toast("Admin removed successfully");
+      setAdmins((prev) => prev.filter((item) => item.id !== admin.id));
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? err.response?.data?.error
+        : undefined;
+      toast(message || "Failed to remove admin");
+    } finally {
+      setRemovingAdminId("");
+    }
+  };
+
+  useEffect(() => {
+    fetchAdmins();
+  }, [fetchAdmins]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (searchResultsRef.current && !searchResultsRef.current.contains(event.target as Node)) {
@@ -149,6 +244,69 @@ const handleSearch = async () => {
 
         <div className="flex flex-col gap-2">
           <span className="text-sm text-gray-700 font-semibold font-funnel">Total Users: <span className="font-funnel text-base text-blue-600">{userCount}</span></span>
+          {isAdmin && (
+            <div className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2">
+              <span className="text-xs font-semibold text-gray-700">
+                Room admins
+              </span>
+              <div className="flex flex-col gap-1">
+                {isLoadingAdmins ? (
+                  <span className="text-xs text-gray-500">Loading admins...</span>
+                ) : admins.length > 0 ? (
+                  admins.map((admin) => (
+                    <div
+                      key={admin.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1 text-xs text-gray-700"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold uppercase text-gray-700">
+                          {admin.name?.[0] || admin.email[0]}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold">
+                            {admin.name}
+                            {admin.isOwner ? " owner" : ""}
+                          </div>
+                          <div className="truncate text-[11px] text-gray-500">
+                            {admin.email}
+                          </div>
+                        </div>
+                      </div>
+                      {!admin.isOwner && admin.id !== currentAdminUserId && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600"
+                          onClick={() => handleRemoveAdmin(admin)}
+                          disabled={removingAdminId === admin.id}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <span className="text-xs text-gray-500">No admins yet</span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="User email..."
+                  className="text-black border bg-white"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                />
+                <Button
+                  className="w-fit md:w-auto"
+                  onClick={handleAddAdmin}
+                  disabled={isAddingAdmin}
+                >
+                  <UserPlus size={16} />
+                  {isAddingAdmin ? "Adding" : "Add"}
+                </Button>
+              </div>
+            </div>
+          )}
           {songAddStatus || isAdmin ? (
             <>
               <div className="flex flex-col md:flex-row gap-2">

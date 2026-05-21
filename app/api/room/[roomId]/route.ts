@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { prismaClient } from "@/app/lib/db";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -29,8 +28,21 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: "Room not found" }, { status: 404 });
       }
   
+      const membership = user
+        ? await prismaClient.roomUser.findUnique({
+            where: {
+              userId_roomId: {
+                userId: user.id,
+                roomId: room.id,
+              },
+            },
+          })
+        : null;
+
       // console.log("room details", room);
-      const isAdmin = user ? user.id === room.adminId : false;
+      const isAdmin = user
+        ? user.id === room.adminId || membership?.role === "ADMIN"
+        : false;
   
       return NextResponse.json({ room, isAdmin, userId: user?.id });
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { fetchRoomDetails } from "../lib/fns/roomDetails";
 import { toast } from "sonner";
 
@@ -14,6 +14,7 @@ interface WebSocketContextProps {
 }
 
 const WebSocketContext = createContext<WebSocketContextProps | undefined>(undefined);
+const ROOM_DETAILS_REFRESH_MS = 10000;
 
 // @ts-ignore
 export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: string; userId: string }> = ({children, roomId, userId}: {children: React.ReactNode}) => {
@@ -41,10 +42,20 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
   // alert("here baby0");
     // console.log("response from roomId", roomId);
 
-    const fetchDets = async () => {
+    const fetchDets = useCallback(async () => {
       // @ts-ignore
         try{
           const res = await fetchRoomDetails(roomId);
+          if ([401, 403, 404].includes(res?.errorStatus ?? 0)) {
+            setIsAdmin(false);
+            setRoomData(null);
+            setUserDets(null);
+            setCreatorId(null);
+            return;
+          }
+          if (!res?.room?.room) {
+            return;
+          }
           // console.log("res from /api/room:-", res.user.user.email);
           setRoomData(res?.room.room);
           setIsAdmin(res?.room.isAdmin);
@@ -55,7 +66,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
         } catch {
           console.log("error while fetching from context")
         }
-    }
+    }, [roomId])
 
     
     // setRoomData(res.data.room); 
@@ -68,7 +79,27 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
       if (roomId) {
         fetchDets();
       }
-    }, [roomId]);
+    }, [fetchDets, roomId]);
+
+    useEffect(() => {
+      if (!roomId) return;
+
+      const refreshRoomDetails = () => {
+        if (document.visibilityState === "visible") {
+          fetchDets();
+        }
+      };
+
+      const intervalId = window.setInterval(refreshRoomDetails, ROOM_DETAILS_REFRESH_MS);
+      window.addEventListener("focus", refreshRoomDetails);
+      document.addEventListener("visibilitychange", refreshRoomDetails);
+
+      return () => {
+        window.clearInterval(intervalId);
+        window.removeEventListener("focus", refreshRoomDetails);
+        document.removeEventListener("visibilitychange", refreshRoomDetails);
+      };
+    }, [fetchDets, roomId]);
 
     useEffect(() => {
         if (!roomId || !userId) {
@@ -209,7 +240,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     };
     
     const nextSong = () => {
-      if(!userId) return;
+      if(!userId || !isAdmin) return;
       wsRef.current?.send(
         JSON.stringify({
           type: "nextSong",
@@ -218,7 +249,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
     }
 
     const prevSong = () => {
-      if(!userId) return;
+      if(!userId || !isAdmin) return;
       wsRef.current?.send(
         JSON.stringify({
           type: "prevSong",
@@ -228,7 +259,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
 
     const messageControl = () => {
       // console.log("called meesage control")
-      if(!userId) return;
+      if(!userId || !isAdmin) return;
       wsRef.current?.send(
         JSON.stringify({
           type: "chatpause"
@@ -238,7 +269,7 @@ export const WebSocketProvider:React.FC<{ children: React.ReactNode; roomId: str
 
     const allowSongAdd = () => {
       // console.log("called allowSongAdd")
-      if(!userId) return;
+      if(!userId || !isAdmin) return;
       if(songAddStatus){
         toast("Users are not allowed to Enter Songs");
       } else {
@@ -266,6 +297,3 @@ export const useWebSocket = () => {
     }
     return context;
   };
-
-
-
