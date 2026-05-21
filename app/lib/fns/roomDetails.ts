@@ -21,5 +21,10 @@ export const fetchRoomDetails = async (roomId: string | string[] | undefined) =>
 
       } catch (err) {
         console.log("error", err);
+        if (axios.isAxiosError(err) && err.response?.status) {
+          return {
+            errorStatus: err.response.status,
+          };
+        }
       }
   };
